@@ -22,4 +22,4 @@ Every other method passes through untouched, and any decode error falls back to 
 
 To change what's hidden, edit `CONFIG_SET`, `CONFIG_JSON` or `WALLET_KEEP` at the top of `line_trim.js`.
 
-Built against LINE iOS 26.19.0. Flag names can change between LINE versions.
+Requires Loon 3.5.1 (build 983) or later for the Script v2 declaration. Built against LINE iOS 26.19.0. Flag names can change between LINE versions.
