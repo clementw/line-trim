@@ -207,8 +207,14 @@ function patchWalletLayout(m) {
 
 // ---------- entry ----------
 (function () {
+  if (typeof $response === "undefined") {
+    console.log("[LINE trim] no $response: run by hand or not as http-response. Open LINE to trigger it on real traffic.");
+    return $done({});
+  }
   try {
+    const url = typeof $request !== "undefined" && $request.url ? $request.url : "?";
     let body = $response.bodyBytes || $response.body;
+    console.log("[LINE trim] " + url + " body=" + (body ? (typeof body === "string" ? "string(" + body.length + ")" : "bytes(" + (body.length || body.byteLength) + ")") : "none"));
     if (!body || typeof body === "string") return $done({});
     if (!(body instanceof Uint8Array)) body = new Uint8Array(body);
     if (body[0] !== 0x82) return $done({});
