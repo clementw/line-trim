@@ -1,0 +1,12 @@
+#!name=LINE Trim
+#!desc=Turns off the Home tab feed, the News tab and Agent i, and limits the Wallet tab to mini app favorites and history, by editing LINE's server config (S4 getConfigurations) and Wallet layout (WALLET4 getModuleLayoutV3).
+#!author=Clement
+#!homepage=
+#!icon=
+
+[Script]
+# Script is served from the clementw/line-trim repo
+http-response ^https:\/\/legy(-[a-z0-9]+)?\.line-apps\.com\/(S4|WALLET4)$ script-path=https://raw.githubusercontent.com/clementw/line-trim/main/line_trim.js, requires-body=true, binary-body-mode=true, timeout=10, tag=LINE Trim
+
+[MITM]
+hostname = legy-jp.line-apps.com
