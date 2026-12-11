@@ -1,12 +1,22 @@
 #!name=LINE Trim
-#!desc=Turns off the Home tab feed, the News tab and Agent i, and limits the Wallet tab to mini app favorites and history, by editing LINE's server config (S4 getConfigurations) and Wallet layout (WALLET4 getModuleLayoutV3).
+#!desc=Turns off the Home tab feed, the News tab and Agent i, and limits the Wallet tab to mini app favorites and history, by editing LINE's server config (S4 getConfigurations) and Wallet layout (WALLET4 getModuleLayoutV3). Each part can be switched off below.
 #!author=Clement
-#!homepage=
+#!homepage=https://github.com/clementw/line-trim
+#!openUrl=https://github.com/clementw/line-trim
+#!system=iOS,iPadOS
+#!loon_version=3.5.1(983)
 #!icon=
+
+[Argument]
+hideHomeFeed=switch,true,tag=Hide Home tab feed,desc=Turns off the GCS Home layout that carries the feed. Switch off if the Home tab breaks.
+hideNewsTab=switch,true,tag=Hide News tab
+disableAgentI=switch,true,tag=Disable Agent i,desc=Removes Agent i entry points: chat search bar, mentions, Shopping header, LINE AI search entry.
+trimWallet=switch,true,tag=Trim Wallet tab,desc=Keeps only mini app favorites and recently used.
+logLevel=select,"info","debug","error","off",tag=Log level,desc=debug also lists every changed key and unhandled method.
 
 [Script]
 # Script v2 syntax (Loon 3.5.1 build 983+)
-response if ${url} ~= /^https:\/\/legy(-[a-z0-9]+)?\.line-apps\.com\/(S4|WALLET4)(\?|$)/ then script("https://raw.githubusercontent.com/clementw/line-trim/main/line_trim.js") with tag="LINE Trim", timeout=10, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https:\/\/legy(-[a-z0-9]+)?\.line-apps\.com\/(S4|WALLET4)(\?|$)/ then script("https://raw.githubusercontent.com/clementw/line-trim/main/line_trim.js", {${hideHomeFeed}, ${hideNewsTab}, ${disableAgentI}, ${trimWallet}, ${logLevel}}) with tag="LINE Trim", timeout=10, requires_body=true, binary_body_mode=true
 
 [MITM]
 hostname = legy-jp.line-apps.com

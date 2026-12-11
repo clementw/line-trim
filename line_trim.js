@@ -4,63 +4,100 @@
  *   /S4      getConfigurations  -> turns off Home feed, News tab, Agent i, Wallet extras
  *   /WALLET4 getModuleLayoutV3  -> Wallet "mini-tab" keeps only MyMini (favorites + recent)
  * Any other method, or any parse error, passes the response through untouched.
+ * Settings come from the plugin's [Argument] section; defaults are all on.
  * Built against LINE iOS 26.19.0.
  */
 
-// ---------- edits ----------
+// ---------- settings (plugin [Argument] -> $argument) ----------
+const DEFAULTS = { hideHomeFeed: true, hideNewsTab: true, disableAgentI: true, trimWallet: true, logLevel: "info" };
+function readArgs() {
+  const a = Object.assign({}, DEFAULTS);
+  let src = typeof $argument !== "undefined" ? $argument : null;
+  if (typeof src === "string") {
+    try { src = JSON.parse(src); } catch (e) {
+      const o = {}; src.split("&").forEach((p) => { const i = p.indexOf("="); if (i > 0) o[decodeURIComponent(p.slice(0, i))] = decodeURIComponent(p.slice(i + 1)); }); src = o;
+    }
+  }
+  if (src && typeof src === "object") for (const k in DEFAULTS) if (src[k] !== undefined && src[k] !== null && src[k] !== "") a[k] = src[k];
+  for (const k of ["hideHomeFeed", "hideNewsTab", "disableAgentI", "trimWallet"]) a[k] = a[k] === true || a[k] === "true" || a[k] === 1 || a[k] === "1";
+  return a;
+}
+const ARGS = readArgs();
+const LEVELS = { debug: 0, info: 1, error: 2, off: 3 };
+function log(level, msg) { if ((LEVELS[level] ?? 1) >= (LEVELS[ARGS.logLevel] ?? 1)) console.log("[LINE trim] " + msg); }
+
+// ---------- edits, grouped by setting ----------
 const OFF = "N";
-const CONFIG_SET = {
+const off = (o) => { o.enabled = false; return o; };
+const GROUPS = {
   // 1. Home tab feed (the feed only arrives through GCS; v2 recommendations kept off)
-  "function.hometab.gcs.enabled": OFF,
-  "function.hometab.v2.recommendation.enabled": OFF,
-  "function.hometab.v2.recommendation.displaymode": "HIDE",
-  "function.hometab.v2.recommendation.displayflex": OFF,
-  "function.hometab.recommendation.floating.enabled": OFF,
-  "function.hometab.hometab.recommendation.gnbbadge.enabled": OFF,
-  "function.lad.home_is_lgfp": OFF,
-  "function.lad.container_tracker_home": OFF,
-  "function.hometab.ads.displayrate": "0",
-
+  hideHomeFeed: {
+    set: {
+      "function.hometab.gcs.enabled": OFF,
+      "function.hometab.v2.recommendation.enabled": OFF,
+      "function.hometab.v2.recommendation.displaymode": "HIDE",
+      "function.hometab.v2.recommendation.displayflex": OFF,
+      "function.hometab.recommendation.floating.enabled": OFF,
+      "function.hometab.hometab.recommendation.gnbbadge.enabled": OFF,
+      "function.lad.home_is_lgfp": OFF,
+      "function.lad.container_tracker_home": OFF,
+      "function.hometab.ads.displayrate": "0",
+    },
+  },
   // 2. News tab
-  "main_tab.newstab": OFF,
-  "main_tab.newstab.log": OFF,
-  "function.maintab.newstab.ipad": OFF,
-  "function.maintab.newstab.iab_search_bar": OFF,
-  "function.maintab.newstab.tooltip.profile.enabled": OFF,
-  "function.maintab.newsrowtab.enable": OFF,
-  "function.search.portal_search_rolling_keyword.enabled": OFF,
-
+  hideNewsTab: {
+    set: {
+      "main_tab.newstab": OFF,
+      "main_tab.newstab.log": OFF,
+      "function.maintab.newstab.ipad": OFF,
+      "function.maintab.newstab.iab_search_bar": OFF,
+      "function.maintab.newstab.tooltip.profile.enabled": OFF,
+      "function.maintab.newsrowtab.enable": OFF,
+      "function.search.portal_search_rolling_keyword.enabled": OFF,
+    },
+  },
   // 3. Agent i (Yahoo! AI agent)
-  "function.ai.agenti.enabled": OFF,
-  "function.ai.service.subscription.agenti.enabled": OFF,
-  "function.search.line_ai_entry.enabled": OFF,
-  "function.chattab.searchbar.enabled": OFF,
-  "function.ai.mention.enabled": OFF,
-  "function.ai.mention.agenti.mid": "",
-  "function.commercetab.topnavi.agenti.url": "",
-  "function.premium.common.home_url.agenti_plus": "",
-
+  disableAgentI: {
+    set: {
+      "function.ai.agenti.enabled": OFF,
+      "function.ai.service.subscription.agenti.enabled": OFF,
+      "function.search.line_ai_entry.enabled": OFF,
+      "function.chattab.searchbar.enabled": OFF,
+      "function.ai.mention.enabled": OFF,
+      "function.ai.mention.agenti.mid": "",
+      "function.commercetab.topnavi.agenti.url": "",
+      "function.premium.common.home_url.agenti_plus": "",
+    },
+  },
   // 4. Wallet tab: only MyMini (mini app favorites + recently used)
-  "function.minitab.module.layout.api.enabled": OFF,
-  "function.minitab.module.order": "MyMini",
-  "function.minitab.campaign.enabled": OFF,
-  "function.wallet.jp.campaign.enabled": OFF,
-  "function.wallet.v3.module.order.tab.wallet": "",
-  "function.wallet.module.order": "",
-  "function.wallet.notification_center.enabled": OFF,
-  "function.liff.wallettab_mini_tooltip": OFF,
-  "function.lad.wallet_is_lgfp": OFF,
-  "function.lad.wallet_videoplayer": OFF,
-  "function.lad.container_tracker_wallet": OFF,
-};
-// JSON-valued keys: patch inside the JSON
-const CONFIG_JSON = {
-  "function.wallet.minitab.switching": (o) => { o.moduleOrder = "MyMini"; return o; },
-  "function.minitab.common.tutorial": (o) => { o.enabled = false; return o; },
-  "function.wallet.common.tutorial": (o) => { o.enabled = false; return o; },
-  "function.wallet.jp.v3.quickmenu.coachmark": (o) => { o.enabled = false; return o; },
+  trimWallet: {
+    set: {
+      "function.minitab.module.layout.api.enabled": OFF,
+      "function.minitab.module.order": "MyMini",
+      "function.minitab.campaign.enabled": OFF,
+      "function.wallet.jp.campaign.enabled": OFF,
+      "function.wallet.v3.module.order.tab.wallet": "",
+      "function.wallet.module.order": "",
+      "function.wallet.notification_center.enabled": OFF,
+      "function.liff.wallettab_mini_tooltip": OFF,
+      "function.lad.wallet_is_lgfp": OFF,
+      "function.lad.wallet_videoplayer": OFF,
+      "function.lad.container_tracker_wallet": OFF,
+    },
+    json: {
+      "function.wallet.minitab.switching": (o) => { o.moduleOrder = "MyMini"; return o; },
+      "function.minitab.common.tutorial": off,
+      "function.wallet.common.tutorial": off,
+      "function.wallet.jp.v3.quickmenu.coachmark": off,
+    },
+  },
 };
 const WALLET_KEEP = /^MyMini/; // MyMini2 = favorites + recently used mini apps
+
+// Build the active edit tables from the enabled groups
+const CONFIG_SET = {}, CONFIG_JSON = {};
+for (const g in GROUPS) if (ARGS[g]) { Object.assign(CONFIG_SET, GROUPS[g].set || {}); Object.assign(CONFIG_JSON, GROUPS[g].json || {}); }
+const HANDLED = { getConfigurations: true, getModuleLayoutV3: true };
 
 // ---------- UTF-8 (no TextEncoder in some JSC builds) ----------
 function u8dec(b) {
@@ -182,7 +219,7 @@ function patchConfig(m) {
     if (f.t !== MAP || f.v.kt !== BIN || f.v.vt !== BIN) continue;
     for (const kv of f.v.e) {
       const k = u8dec(kv[0]);
-      if (Object.prototype.hasOwnProperty.call(CONFIG_SET, k)) { kv[1] = u8enc(CONFIG_SET[k]); n++; }
+      if (Object.prototype.hasOwnProperty.call(CONFIG_SET, k)) { kv[1] = u8enc(CONFIG_SET[k]); n++; log("debug", "  " + k + " = " + CONFIG_SET[k]); }
       else if (CONFIG_JSON[k]) {
         try { kv[1] = u8enc(JSON.stringify(CONFIG_JSON[k](JSON.parse(u8dec(kv[1]))))); n++; } catch (e) { }
       }
@@ -214,19 +251,21 @@ function patchWalletLayout(m) {
   try {
     const url = typeof $request !== "undefined" && $request.url ? $request.url : "?";
     let body = $response.bodyBytes || $response.body;
-    console.log("[LINE trim] " + url + " body=" + (body ? (typeof body === "string" ? "string(" + body.length + ")" : "bytes(" + (body.length || body.byteLength) + ")") : "none"));
-    if (!body || typeof body === "string") return $done({});
+    log("debug", url + " body=" + (body ? (typeof body === "string" ? "string(" + body.length + ")" : "bytes(" + (body.length || body.byteLength) + ")") : "none"));
+    if (!body) return $done({});
+    if (typeof body === "string") { log("error", "body is a string: binary_body_mode is not on for " + url); return $done({}); }
     if (!(body instanceof Uint8Array)) body = new Uint8Array(body);
-    if (body[0] !== 0x82) return $done({});
+    if (body[0] !== 0x82) { log("debug", "not Thrift compact, skipped: " + url); return $done({}); }
     const m = readMsg(body);
+    if (!HANDLED[m.name]) { log("debug", "unhandled method " + m.name + " (" + url + ")"); return $done({}); }
     let n = 0;
     if (m.name === "getConfigurations") n = patchConfig(m);
-    else if (m.name === "getModuleLayoutV3") n = patchWalletLayout(m);
-    if (!n) return $done({});
-    console.log("[LINE trim] " + m.name + ": " + n + " edits");
+    else if (m.name === "getModuleLayoutV3" && ARGS.trimWallet) n = patchWalletLayout(m);
+    if (!n) { log("info", m.name + ": nothing to change"); return $done({}); }
+    log("info", m.name + ": " + n + " edits");
     $done({ body: writeMsg(m) });
   } catch (e) {
-    console.log("[LINE trim] pass-through: " + e);
+    log("error", "pass-through: " + e);
     $done({});
   }
 })();

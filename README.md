@@ -20,6 +20,18 @@ Every other method passes through untouched, and any decode error falls back to 
 2. MITM for `legy-jp.line-apps.com` is required.
 3. Force-quit and reopen LINE (a relaunch or two may be needed because LINE caches its config).
 
-To change what's hidden, edit `CONFIG_SET`, `CONFIG_JSON` or `WALLET_KEEP` at the top of `line_trim.js`.
+## Settings
+
+Each part has its own switch in Loon's plugin settings (all on by default):
+
+| Switch | Effect |
+|---|---|
+| Hide Home tab feed | Turns off the GCS Home layout that carries the feed. Switch it off if the Home tab breaks. |
+| Hide News tab | Removes the News tab and its search-bar rolling keywords |
+| Disable Agent i | Removes Agent i entry points (chat search bar, mentions, Shopping header, LINE AI search entry) |
+| Trim Wallet tab | Keeps only mini app favorites and recently used |
+| Log level | `info` logs edit counts; `debug` also lists each changed key and any unhandled Thrift method; `error` and `off` are quieter |
+
+After changing a switch, force-quit and reopen LINE. The exact keys for each switch are in `GROUPS` at the top of `line_trim.js`.
 
 Requires Loon 3.5.1 (build 983) or later for the Script v2 declaration. Built against LINE iOS 26.19.0. Flag names can change between LINE versions.
