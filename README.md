@@ -30,7 +30,20 @@ Each part has its own switch in Loon's plugin settings (all on by default):
 | Hide News tab | Removes the News tab and its search-bar rolling keywords |
 | Disable Agent i | Removes Agent i entry points (chat search bar, mentions, Shopping header, LINE AI search entry) |
 | Trim Wallet tab | Keeps only mini app favorites and recently used |
+| Record log page | Off by default. Records each LINE launch on the phone for the log page below |
 | Log level | `info` logs edit counts; `debug` also lists each changed key and any unhandled Thrift method; `error` and `off` are quieter |
+
+## Log page
+
+Turn on **Record log page**, reopen LINE, then run the **Open LINE Trim log** button in the plugin and tap the notification (or open http://line-trim.invalid/ in Safari). The script generates the page on the phone; `line-trim.invalid` is not a real website.
+
+<img src="assets/log-page-preview.png" alt="Log page with records, missing keys and other methods" width="260">
+
+- **Records:** each `getConfigurations` / `getModuleLayoutV3` run with its outcome, edit count, body sizes, LINE version and which switches were on (last 20 shown, up to 200 kept).
+- **Missing keys:** keys line-trim edits that the latest config no longer contains, a sign LINE renamed them in an update.
+- **Other methods seen:** a count of other Thrift methods (`noop`, `sync`, …) passing through.
+- **Export** downloads `line-trim.log` (one JSON object per line); **Clear** empties the records.
+- Records stay in Loon's storage on the phone and are re-filtered through an allowlist on every read and write: no bodies, config values, tokens or account IDs. Turning the switch off clears them.
 
 After changing a switch, force-quit and reopen LINE. The exact keys for each switch are in `GROUPS` at the top of `line_trim.js`.
 
