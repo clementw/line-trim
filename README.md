@@ -6,11 +6,13 @@ A Loon plugin that edits LINE's server-delivered config so the app hides:
 2. The News tab
 3. Agent i (Yahoo! AI agent) entry points
 4. Everything in the Wallet tab except mini app favorites and recently used (MyMini)
+5. AI Friends entry points, the Chat top banner and Calendar ads
 
-It rewrites two binary Thrift (compact protocol) replies from `legy-jp.line-apps.com`:
+It edits these replies from `legy-jp.line-apps.com`
 
 - `/S4` `getConfigurations`: flips the feature flags
 - `/WALLET4` `getModuleLayoutV3`: keeps only the `MyMini2` module
+- `/line.gcs.GcsModuleService/GetModulesByPageId` filters Home feed cards, their layout module and breaking news in single uncompressed gRPC frames. Other modules such as safety checks pass through.
 
 Every other method passes through untouched, and any decode error falls back to the original response.
 
@@ -26,12 +28,17 @@ Each part has its own switch in Loon's plugin settings (all on by default):
 
 | Switch | Effect |
 |---|---|
-| Hide Home tab feed | Turns off the GCS Home layout that carries the feed. Switch it off if the Home tab breaks. |
+| Hide Home tab feed | Filters Home feed modules and disables feed flags. Switch it off if the Home tab breaks. |
 | Hide News tab | Removes the News tab and its search-bar rolling keywords |
 | Disable Agent i | Removes Agent i entry points (chat search bar, mentions, Shopping header, LINE AI search entry) |
+| Disable AI Friends | Disables the AI character button, v2, Moments and migration popup independently of Agent i |
+| Hide Chat top banner | Disables Talk Head and Smart Channel display settings. May also hide non-ad announcements. |
+| Hide Calendar ads | Turns off the Calendar ad flag |
 | Trim Wallet tab | Keeps only mini app favorites and recently used |
 | Record log page | Off by default. Records each LINE launch on the phone for the log page below |
 | Log level | `info` logs edit counts; `debug` also lists each changed key and any unhandled Thrift method; `error` and `off` are quieter |
+
+The plugin also blocks `da.flvcdn.net` for ad media across placements. This domain rule stays active even when individual switches are off. Cached ads may remain visible. The plugin leaves shared Home, news, AI media and Calendar API hosts accessible.
 
 ## Log page
 
@@ -39,7 +46,7 @@ Turn on **Record log page**, reopen LINE, then run the **Open LINE Trim log** bu
 
 <img src="assets/log-page-preview.png" alt="Log page with records, missing keys and other methods" width="260">
 
-- **Records:** each `getConfigurations` / `getModuleLayoutV3` run with its outcome, edit count, body sizes, LINE version and which switches were on (last 20 shown, up to 200 kept).
+- **Records:** each `getConfigurations` / `getModuleLayoutV3` / `GetModulesByPageId` run with its outcome, edit count, body sizes, LINE version and which switches were on (last 20 shown, up to 200 kept).
 - **Missing keys:** keys line-trim edits that the latest config no longer contains, a sign LINE renamed them in an update.
 - **Other methods seen:** a count of other Thrift methods (`noop`, `sync`, …) passing through.
 - **Export** downloads `line-trim.log` (one JSON object per line); **Clear** empties the records.
