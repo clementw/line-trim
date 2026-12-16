@@ -1,5 +1,5 @@
 #!name=LINE Trim
-#!desc=Filters Home feed and News and Agent i and AI Friends and Chat banners and Calendar ads and trims Wallet. Blocks shared ad media on da.flvcdn.net.
+#!desc=Filters Home feed and News and Agent i and AI Friends and Chat banners and Album and Calendar ads and trims Wallet. Blocks shared ad media on da.flvcdn.net.
 #!author=Clement
 #!homepage=https://github.com/clementw/line-trim
 #!openUrl=https://github.com/clementw/line-trim
@@ -13,6 +13,7 @@ hideNewsTab=switch,true,tag=Hide News tab
 disableAgentI=switch,true,tag=Disable Agent i,desc=Removes the Agent i entry points in chat search and mentions and the Shopping header and LINE AI search.
 disableAiFriends=switch,true,tag=Disable AI Friends,desc=Turns off the AI character button and v2 feature flags.
 hideChatBanner=switch,true,tag=Hide Chat top banner,desc=May also hide non-ad Smart Channel content.
+hideAlbumAds=switch,true,tag=Hide Album ads,desc=Disable Album ads and clear Album banner placements.
 hideCalendarAds=switch,true,tag=Hide Calendar ads
 trimWallet=switch,true,tag=Trim Wallet tab,desc=Keeps only mini app favorites and recently used.
 logPage=switch,false,tag=Record log page,desc=Off by default. When on each LINE launch is recorded on this phone for the page at line-trim.invalid. Export before turning it off because turning it off clears the records.
@@ -25,11 +26,11 @@ DOMAIN,line-trim.invalid,DIRECT
 
 [Script]
 # Script v2 syntax (Loon 3.5.1 build 983+)
-response if ${url} ~= /^https:\/\/legy(?:-[a-z0-9]+)?\.line-apps\.com(?::443)?\/(?:S4|WALLET4|line\.gcs\.GcsModuleService\/GetModulesByPageId)(?:\?|$)/ then script("https://raw.githubusercontent.com/clementw/line-trim/main/line_trim.js", {${hideHomeFeed}, ${hideNewsTab}, ${disableAgentI}, ${trimWallet}, ${disableAiFriends}, ${hideChatBanner}, ${hideCalendarAds}, ${logPage}, ${logLevel}}) with requires_body=true, binary_body_mode=true, timeout=10, tag="LINE Trim"
+response if ${url} ~= /^https:\/\/legy(?:-[a-z0-9]+)?\.line-apps\.com(?::443)?\/(?:S4|WALLET4|line\.gcs\.GcsModuleService\/(?:GetModulesByPageId|GetModulesByCursor)|ext\/lgfp\/lad\/v2)(?:\?|$)/ then script("https://raw.githubusercontent.com/clementw/line-trim/main/line_trim.js", {${hideHomeFeed}, ${hideNewsTab}, ${disableAgentI}, ${trimWallet}, ${disableAiFriends}, ${hideChatBanner}, ${hideAlbumAds}, ${hideCalendarAds}, ${logPage}, ${logLevel}}) with requires_body=true, binary_body_mode=true, timeout=10, tag="LINE Trim"
 # Local log page: answered on the phone by the script and never sent to the internet
-request if ${url} ~= /^http:\/\/line-trim\.invalid(?::80)?(?:[\/?][^#]*)?$/ then script("https://raw.githubusercontent.com/clementw/line-trim/main/line_trim.js", {${hideHomeFeed}, ${hideNewsTab}, ${disableAgentI}, ${trimWallet}, ${disableAiFriends}, ${hideChatBanner}, ${hideCalendarAds}, ${logPage}, ${logLevel}}) with requires_body=true, timeout=10, tag="LINE Trim log page"
+request if ${url} ~= /^http:\/\/line-trim\.invalid(?::80)?(?:[\/?][^#]*)?$/ then script("https://raw.githubusercontent.com/clementw/line-trim/main/line_trim.js", {${hideHomeFeed}, ${hideNewsTab}, ${disableAgentI}, ${trimWallet}, ${disableAiFriends}, ${hideChatBanner}, ${hideAlbumAds}, ${hideCalendarAds}, ${logPage}, ${logLevel}}) with requires_body=true, timeout=10, tag="LINE Trim log page"
 # Button: posts a notification that opens the log page
-generic then script("https://raw.githubusercontent.com/clementw/line-trim/main/line_trim.js", {${hideHomeFeed}, ${hideNewsTab}, ${disableAgentI}, ${trimWallet}, ${disableAiFriends}, ${hideChatBanner}, ${hideCalendarAds}, ${logPage}, ${logLevel}}) with timeout=10, tag="Open LINE Trim log", img_url="doc.text.magnifyingglass.system"
+generic then script("https://raw.githubusercontent.com/clementw/line-trim/main/line_trim.js", {${hideHomeFeed}, ${hideNewsTab}, ${disableAgentI}, ${trimWallet}, ${disableAiFriends}, ${hideChatBanner}, ${hideAlbumAds}, ${hideCalendarAds}, ${logPage}, ${logLevel}}) with timeout=10, tag="Open LINE Trim log", img_url="doc.text.magnifyingglass.system"
 
 [MitM]
 hostname = legy-jp.line-apps.com
