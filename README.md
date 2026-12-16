@@ -6,13 +6,14 @@ A Loon plugin that edits LINE's server-delivered config so the app hides:
 2. The News tab
 3. Agent i (Yahoo! AI agent) entry points
 4. Everything in the Wallet tab except mini app favorites and recently used (MyMini)
-5. AI Friends entry points, the Chat top banner and Calendar ads
+5. AI Friends entry points, the Chat top banner, Album ads and Calendar ads
 
 It edits these replies from `legy-jp.line-apps.com`
 
 - `/S4` `getConfigurations`: flips the feature flags
 - `/WALLET4` `getModuleLayoutV3`: keeps only the `MyMini2` module
-- `/line.gcs.GcsModuleService/GetModulesByPageId` filters Home feed cards, their layout module and breaking news in single uncompressed gRPC frames. Other modules such as safety checks pass through.
+- `GetModulesByPageId` and `GetModulesByCursor` filter Home feed cards, their layout module and breaking news in single uncompressed gRPC frames. The Home pagination cursor is removed to stop further feed loading. Other modules such as safety checks pass through.
+- `/ext/lgfp/lad/v2` clears ads only for known Album placements.
 
 Every other method passes through untouched, and any decode error falls back to the original response.
 
@@ -33,6 +34,7 @@ Each part has its own switch in Loon's plugin settings (all on by default):
 | Disable Agent i | Removes Agent i entry points (chat search bar, mentions, Shopping header, LINE AI search entry) |
 | Disable AI Friends | Disables the AI character button, v2, Moments and migration popup independently of Agent i |
 | Hide Chat top banner | Disables Talk Head and Smart Channel display settings. May also hide non-ad announcements. |
+| Hide Album ads | Disables both Album ad flags and clears list and end banner ads |
 | Hide Calendar ads | Turns off the Calendar ad flag |
 | Trim Wallet tab | Keeps only mini app favorites and recently used |
 | Record log page | Off by default. Records each LINE launch on the phone for the log page below |
@@ -46,7 +48,7 @@ Turn on **Record log page**, reopen LINE, then run the **Open LINE Trim log** bu
 
 <img src="assets/log-page-preview.png" alt="Log page with records, missing keys and other methods" width="260">
 
-- **Records:** each `getConfigurations` / `getModuleLayoutV3` / `GetModulesByPageId` run with its outcome, edit count, body sizes, LINE version and which switches were on (last 20 shown, up to 200 kept).
+- **Records:** each `getConfigurations` / `getModuleLayoutV3` / `GetModulesByPageId` / `GetModulesByCursor` / `AlbumAds` run with its outcome, edit count, body sizes, LINE version and which switches were on (last 20 shown, up to 200 kept).
 - **Missing keys:** keys line-trim edits that the latest config no longer contains, a sign LINE renamed them in an update.
 - **Other methods seen:** a count of other Thrift methods (`noop`, `sync`, …) passing through.
 - **Export** downloads `line-trim.log` (one JSON object per line); **Clear** empties the records.
