@@ -11,7 +11,7 @@
  */
 
 // ---------- settings (plugin [Argument] -> $argument) ----------
-const DEFAULTS = { hideHomeFeed: true, hideNewsTab: true, disableAgentI: true, trimWallet: true, disableAiFriends: true, hideChatBanner: true, hideCalendarAds: true, logPage: false, logLevel: "info" };
+const DEFAULTS = { hideHomeFeed: true, hideNewsTab: true, disableAgentI: true, trimWallet: true, disableAiFriends: true, hideChatBanner: true, hideAlbumAds: true, hideCalendarAds: true, logPage: false, logLevel: "info" };
 function readArgs() {
   const a = Object.assign({}, DEFAULTS);
   let src = typeof $argument !== "undefined" ? $argument : null;
@@ -21,7 +21,7 @@ function readArgs() {
     }
   }
   if (src && typeof src === "object") for (const k in DEFAULTS) if (src[k] !== undefined && src[k] !== null && src[k] !== "") a[k] = src[k];
-  for (const k of ["hideHomeFeed", "hideNewsTab", "disableAgentI", "trimWallet", "disableAiFriends", "hideChatBanner", "hideCalendarAds", "logPage"]) a[k] = a[k] === true || a[k] === "true" || a[k] === 1 || a[k] === "1";
+  for (const k of ["hideHomeFeed", "hideNewsTab", "disableAgentI", "trimWallet", "disableAiFriends", "hideChatBanner", "hideAlbumAds", "hideCalendarAds", "logPage"]) a[k] = a[k] === true || a[k] === "true" || a[k] === 1 || a[k] === "1";
   return a;
 }
 const ARGS = readArgs();
@@ -62,6 +62,7 @@ const GROUPS = {
       "function.chattab.smartch.larger_smartch.enabled": OFF,
     },
   },
+  hideAlbumAds: { set: { "function.album.ad.enabled": OFF, "function.moa.album.ad.enabled": OFF } },
   hideCalendarAds: { set: { "function.calendar.ad.enable": OFF } },
   // 2. News tab
   hideNewsTab: {
@@ -283,7 +284,7 @@ function scanProto(b, visit) {
     visit(tag, value, start, r.i);
   }
 }
-function trimHomePage(b) {
+function trimHomePage(b, byCursor) {
   // Only a single uncompressed gRPC data frame is supported.
   if (b.length < 5 || b[0] !== 0 ||
       new DataView(b.buffer, b.byteOffset, 5).getUint32(1) !== b.length - 5) return null;
@@ -291,6 +292,15 @@ function trimHomePage(b) {
   w.raw(new Uint8Array(5));
   let edits = 0, keepFrom = 0;
   scanProto(page, (tag, moduleBytes, start, end) => {
+    // Next cursor is field 6 on the first page and field 3 on later pages.
+    // Field 3 on the initial page is a separate identifier. Preserve it.
+    if (tag === (byCursor ? 26 : 50) && moduleBytes.length <= 4096 &&
+        /^lastModuleIndex:.*\bHOME_FEED(?:_AUTO)?:/.test(u8dec(moduleBytes))) {
+      w.raw(page.subarray(keepFrom, start));
+      keepFrom = end;
+      edits++;
+      return;
+    }
     if (tag !== 10) return;
     let id = "";
     scanProto(moduleBytes, (key, value) => {
@@ -309,7 +319,7 @@ function trimHomePage(b) {
 }
 
 // ---------- local log (stored on the phone only, off unless logPage is on) ----------
-const SCRIPT_VERSION = "1.4.0";
+const SCRIPT_VERSION = "1.4.1";
 const LOG_KEY = "line-trim.logs.v1";
 const NOTICE_KEY = "line-trim.notice.v1";
 const LOG_LIMIT = 200;
@@ -414,7 +424,7 @@ function localTime(iso) {
   const d = new Date(t - new Date(t).getTimezoneOffset() * 60000);
   return d.toISOString().slice(5, 19).replace("T", " ");
 }
-const LABELS = { hideHomeFeed: "Home feed", hideNewsTab: "News tab", disableAgentI: "Agent i", trimWallet: "Wallet", disableAiFriends: "AI Friends", hideChatBanner: "Chat banner", hideCalendarAds: "Calendar ads" };
+const LABELS = { hideHomeFeed: "Home feed", hideNewsTab: "News tab", disableAgentI: "Agent i", trimWallet: "Wallet", disableAiFriends: "AI Friends", hideChatBanner: "Chat banner", hideAlbumAds: "Album ads", hideCalendarAds: "Calendar ads" };
 function renderPage(st, notice) {
   const ev = st.events;
   const edits = ev.reduce((a, e) => a + e.edits, 0);
@@ -516,12 +526,28 @@ function servePage(m) {
     if (typeof body === "string") { log("error", "body is a string: binary_body_mode is not on for " + url); return finish({}, "string_body"); }
     if (!(body instanceof Uint8Array)) body = new Uint8Array(body);
     ev.size_in = body.length;
-    if (/\/line\.gcs\.GcsModuleService\/GetModulesByPageId(?:\?|$)/.test(url)) {
-      ev.method = "GetModulesByPageId";
+    if (/\/ext\/lgfp\/lad\/v2(?:\?|$)/.test(url)) {
+      if (!ARGS.hideAlbumAds) return $done({});
+      ev.method = "AlbumAds";
+      const payload = JSON.parse(u8dec(body));
+      let edits = 0;
+      // Album list and end placements only. Leave other inventory intact.
+      if (Array.isArray(payload.invs)) for (const inv of payload.invs) {
+        if (!inv || !["l.YtJXzLH3fbc", "l.rrh6pX1M61Q"].includes(inv.adUnit) || !Array.isArray(inv.ads)) continue;
+        edits += inv.ads.length;
+        inv.ads = [];
+      }
+      if (!edits) return $done({});
+      const clean = u8enc(JSON.stringify(payload));
+      return finish({ body: clean }, "modified", { edits, size_out: clean.length });
+    }
+    const gcs = /\/line\.gcs\.GcsModuleService\/(GetModulesByPageId|GetModulesByCursor)(?:\?|$)/.exec(url);
+    if (gcs) {
+      ev.method = gcs[1];
       ev.endpoint = "GCS";
-      const page = ARGS.hideHomeFeed && trimHomePage(body);
+      const page = ARGS.hideHomeFeed && trimHomePage(body, ev.method === "GetModulesByCursor");
       if (!page) return finish({}, "unchanged");
-      log("info", "GetModulesByPageId: removed " + page.edits + " Home modules");
+      log("info", ev.method + ": removed " + page.edits + " Home fields");
       return finish({ body: page.body }, "modified", { edits: page.edits, size_out: page.body.length });
     }
     if (body[0] !== 0x82) { log("debug", "not Thrift compact, skipped: " + url); return finish({}, "not_thrift"); }
