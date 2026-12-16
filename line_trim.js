@@ -3,6 +3,7 @@
  * Edits LINE's thrift (compact protocol) replies on legy-*.line-apps.com:
  *   /S4      getConfigurations  -> turns off Home feed, News tab, Agent i, Wallet extras
  *   /WALLET4 getModuleLayoutV3  -> Wallet "mini-tab" keeps only MyMini (favorites + recent)
+ *   GetModulesByPageId -> remove Home feed modules from unary gRPC replies
  * Any other method, or any parse error, passes the response through untouched.
  * Settings come from the plugin's [Argument] section.
  * Optional local log page at http://line-trim.invalid/ (records stay on the phone).
@@ -10,7 +11,7 @@
  */
 
 // ---------- settings (plugin [Argument] -> $argument) ----------
-const DEFAULTS = { hideHomeFeed: true, hideNewsTab: true, disableAgentI: true, trimWallet: true, logPage: false, logLevel: "info" };
+const DEFAULTS = { hideHomeFeed: true, hideNewsTab: true, disableAgentI: true, trimWallet: true, disableAiFriends: true, hideChatBanner: true, hideCalendarAds: true, logPage: false, logLevel: "info" };
 function readArgs() {
   const a = Object.assign({}, DEFAULTS);
   let src = typeof $argument !== "undefined" ? $argument : null;
@@ -20,7 +21,7 @@ function readArgs() {
     }
   }
   if (src && typeof src === "object") for (const k in DEFAULTS) if (src[k] !== undefined && src[k] !== null && src[k] !== "") a[k] = src[k];
-  for (const k of ["hideHomeFeed", "hideNewsTab", "disableAgentI", "trimWallet", "logPage"]) a[k] = a[k] === true || a[k] === "true" || a[k] === 1 || a[k] === "1";
+  for (const k of ["hideHomeFeed", "hideNewsTab", "disableAgentI", "trimWallet", "disableAiFriends", "hideChatBanner", "hideCalendarAds", "logPage"]) a[k] = a[k] === true || a[k] === "true" || a[k] === 1 || a[k] === "1";
   return a;
 }
 const ARGS = readArgs();
@@ -45,6 +46,23 @@ const GROUPS = {
       "function.hometab.ads.displayrate": "0",
     },
   },
+  disableAiFriends: {
+    set: {
+      "function.ai.character.display_button": OFF,
+      "function.ai.character.v2.enabled": OFF,
+      "function.ai.character.moment.enabled": OFF,
+      "function.ai.character.native_migration_v1.update_pop_up": OFF,
+    },
+  },
+  hideChatBanner: {
+    set: {
+      "function.chattab.talkhead": OFF,
+      "function.chattab.smartch.prefetch.enabled": OFF,
+      "function.chattab.smartch.fixed_display": OFF,
+      "function.chattab.smartch.larger_smartch.enabled": OFF,
+    },
+  },
+  hideCalendarAds: { set: { "function.calendar.ad.enable": OFF } },
   // 2. News tab
   hideNewsTab: {
     set: {
@@ -247,8 +265,51 @@ function patchWalletLayout(m) {
   return n;
 }
 
+// GCS shares its page endpoint with Commerce. Copy retained protobuf fields
+// byte-for-byte. Only inspect the module ID (field 2) of repeated field 1.
+function scanProto(b, visit) {
+  const r = new Rd(b);
+  while (r.i < b.length) {
+    const start = r.i, tag = r.vnum();
+    if (!(tag >= 8 && tag <= 0xffffffff)) throw Error("Invalid protobuf tag");
+    let value = null;
+    switch (tag & 7) {
+      case 0: r.vraw(); break;
+      case 1: r.take(8); break;
+      case 2: value = r.take(r.vnum()); break;
+      case 5: r.take(4); break;
+      default: throw Error("Unknown protobuf wire type");
+    }
+    visit(tag, value, start, r.i);
+  }
+}
+function trimHomePage(b) {
+  // Only a single uncompressed gRPC data frame is supported.
+  if (b.length < 5 || b[0] !== 0 ||
+      new DataView(b.buffer, b.byteOffset, 5).getUint32(1) !== b.length - 5) return null;
+  const page = b.subarray(5), w = new Wr();
+  w.raw(new Uint8Array(5));
+  let edits = 0, keepFrom = 0;
+  scanProto(page, (tag, moduleBytes, start, end) => {
+    if (tag !== 10) return;
+    let id = "";
+    scanProto(moduleBytes, (key, value) => {
+      if (key === 18 && value.length <= 512) id = u8dec(value);
+    });
+    if (!/^(home-feed-module_|linenews_news-breaking-topics$|home-activity-module_home-activity-ai-module$)/.test(id)) return;
+    w.raw(page.subarray(keepFrom, start));
+    keepFrom = end;
+    edits++;
+  });
+  if (!edits) return null;
+  w.raw(page.subarray(keepFrom));
+  const body = w.out();
+  new DataView(body.buffer).setUint32(1, body.length - 5);
+  return { body, edits };
+}
+
 // ---------- local log (stored on the phone only, off unless logPage is on) ----------
-const SCRIPT_VERSION = "1.3.0";
+const SCRIPT_VERSION = "1.4.0";
 const LOG_KEY = "line-trim.logs.v1";
 const NOTICE_KEY = "line-trim.notice.v1";
 const LOG_LIMIT = 200;
@@ -280,7 +341,7 @@ function safeEvent(e) {
   const r = {
     time: typeof e.time === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(e.time) ? e.time : "",
     outcome: e.outcome,
-    endpoint: e.endpoint === "S4" || e.endpoint === "WALLET4" ? e.endpoint : "other",
+    endpoint: e.endpoint === "GCS" || e.endpoint === "S4" || e.endpoint === "WALLET4" ? e.endpoint : "other",
     method: typeof e.method === "string" && /^[A-Za-z0-9_]{1,64}$/.test(e.method) ? e.method : "",
     edits: int(e.edits, 100000),
     size_in: int(e.size_in, 64 * 1024 * 1024), size_out: int(e.size_out, 64 * 1024 * 1024),
@@ -353,7 +414,7 @@ function localTime(iso) {
   const d = new Date(t - new Date(t).getTimezoneOffset() * 60000);
   return d.toISOString().slice(5, 19).replace("T", " ");
 }
-const LABELS = { hideHomeFeed: "Home feed", hideNewsTab: "News tab", disableAgentI: "Agent i", trimWallet: "Wallet" };
+const LABELS = { hideHomeFeed: "Home feed", hideNewsTab: "News tab", disableAgentI: "Agent i", trimWallet: "Wallet", disableAiFriends: "AI Friends", hideChatBanner: "Chat banner", hideCalendarAds: "Calendar ads" };
 function renderPage(st, notice) {
   const ev = st.events;
   const edits = ev.reduce((a, e) => a + e.edits, 0);
@@ -455,6 +516,14 @@ function servePage(m) {
     if (typeof body === "string") { log("error", "body is a string: binary_body_mode is not on for " + url); return finish({}, "string_body"); }
     if (!(body instanceof Uint8Array)) body = new Uint8Array(body);
     ev.size_in = body.length;
+    if (/\/line\.gcs\.GcsModuleService\/GetModulesByPageId(?:\?|$)/.test(url)) {
+      ev.method = "GetModulesByPageId";
+      ev.endpoint = "GCS";
+      const page = ARGS.hideHomeFeed && trimHomePage(body);
+      if (!page) return finish({}, "unchanged");
+      log("info", "GetModulesByPageId: removed " + page.edits + " Home modules");
+      return finish({ body: page.body }, "modified", { edits: page.edits, size_out: page.body.length });
+    }
     if (body[0] !== 0x82) { log("debug", "not Thrift compact, skipped: " + url); return finish({}, "not_thrift"); }
     const m = readMsg(body);
     ev.method = m.name;
