@@ -20,10 +20,11 @@ Every other method passes through untouched, and any decode error falls back to 
 ## Install
 
 1. Install [Loon](https://apps.apple.com/app/id1373567447) from the App Store.
-2. Open Loon’s settings and enable **MITM**.
-3. Add the plugin in Loon from `https://raw.githubusercontent.com/clementw/line-trim/main/LINE_trim.plugin`.
-4. Confirm that MITM covers `legy-jp.line-apps.com`.
-5. Force-quit and reopen LINE (a relaunch or two may be needed because LINE caches its config).
+2. Open Loon’s settings and enable **MITM**. Follow Loon’s prompts to generate and install its root certificate if needed.
+3. On iOS, go to **Settings → General → About → Certificate Trust Settings**. Under **Enable Full Trust for Root Certificates**, turn on the switch for the certificate you just installed from Loon and confirm. This allows Loon to inspect HTTPS traffic for configured hosts.
+4. Add the plugin in Loon from `https://raw.githubusercontent.com/clementw/line-trim/main/LINE_trim.plugin`.
+5. Confirm that MITM covers `legy-jp.line-apps.com`.
+6. Force-quit and reopen LINE (a relaunch or two may be needed because LINE caches its config).
 
 ## Settings
 
