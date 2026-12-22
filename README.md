@@ -25,6 +25,8 @@ Every other method passes through untouched, and any decode error falls back to 
 
 ## Settings
 
+Browse the [configuration reference](CONFIGURATIONS.md) for all 1,388 observed LINE keys, plugin defaults and 50 overrides grouped by switch.
+
 Each part has its own switch in Loon's plugin settings (all on by default):
 
 | Switch | Effect |
