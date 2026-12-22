@@ -19,9 +19,11 @@ Every other method passes through untouched, and any decode error falls back to 
 
 ## Install
 
-1. Add the plugin in Loon from `https://raw.githubusercontent.com/clementw/line-trim/main/LINE_trim.plugin`.
-2. MITM for `legy-jp.line-apps.com` is required.
-3. Force-quit and reopen LINE (a relaunch or two may be needed because LINE caches its config).
+1. Install [Loon](https://apps.apple.com/app/id1373567447) from the App Store.
+2. Open Loon’s settings and enable **MITM**.
+3. Add the plugin in Loon from `https://raw.githubusercontent.com/clementw/line-trim/main/LINE_trim.plugin`.
+4. Confirm that MITM covers `legy-jp.line-apps.com`.
+5. Force-quit and reopen LINE (a relaunch or two may be needed because LINE caches its config).
 
 ## Settings
 
